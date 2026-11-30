@@ -1,0 +1,21 @@
+---
+- name: Instalar environment-modules
+  ansible.builtin.apt:
+    name: environment-modules
+    state: present
+
+- name: Directorio de modulefiles
+  ansible.builtin.file:
+    path: /usr/share/modules/modulefiles
+    state: directory
+    mode: "0755"
+
+- name: "Modulefile de ejemplo (hello)"
+  ansible.builtin.copy:
+    dest: /usr/share/modules/modulefiles/hello
+    mode: "0644"
+    content: |
+      #%Module1.0
+      proc ModulesHelp { } { puts stderr "Modulo de ejemplo del cluster" }
+      module-whatis "Modulo de ejemplo hello"
+      setenv HELLO_ENV "activado"

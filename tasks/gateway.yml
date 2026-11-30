@@ -1,0 +1,26 @@
+---
+- name: Activar IP forwarding
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+
+- name: Instalar nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: "Reglas NAT (masquerade)"
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    mode: "0644"
+  notify: restart nftables
+
+- name: Activar nftables
+  ansible.builtin.systemd:
+    name: nftables
+    state: started
+    enabled: true

@@ -1,0 +1,66 @@
+---
+- name: Preconfigurar slapd (debconf)
+  ansible.builtin.debconf:
+    name: slapd
+    question: "{{ item.q }}"
+    value: "{{ item.v }}"
+    vtype: "{{ item.t }}"
+  loop:
+    - { q: "slapd/internal/adminpw",           v: "{{ ldap_admin_password }}", t: password }
+    - { q: "slapd/internal/generated_adminpw", v: "{{ ldap_admin_password }}", t: password }
+    - { q: "slapd/password1",                  v: "{{ ldap_admin_password }}", t: password }
+    - { q: "slapd/password2",                  v: "{{ ldap_admin_password }}", t: password }
+    - { q: "slapd/domain",                     v: "{{ ldap_domain }}",         t: string }
+    - { q: "shared/organization",              v: "{{ ldap_org }}",            t: string }
+    - { q: "slapd/backend",                    v: "MDB",                       t: select }
+    - { q: "slapd/purge_database",             v: "true",                      t: boolean }
+    - { q: "slapd/move_old_database",          v: "true",                      t: boolean }
+    - { q: "slapd/no_configuration",           v: "false",                     t: boolean }
+  loop_control:
+    label: "{{ item.q }}"
+  no_log: true
+
+- name: Instalar slapd y ldap-utils
+  ansible.builtin.apt:
+    name: [slapd, ldap-utils]
+    state: present
+
+- name: slapd activo
+  ansible.builtin.systemd:
+    name: slapd
+    state: started
+    enabled: true
+
+- name: Esperar al puerto 389
+  ansible.builtin.wait_for:
+    port: 389
+    timeout: 30
+
+- name: Generar LDIF base (OUs, grupo y usuarios)
+  ansible.builtin.template:
+    src: base.ldif.j2
+    dest: /etc/ldap/cluster-base.ldif
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: "Importar LDIF (idempotente: 68 = ya existe)"
+  ansible.builtin.command: >
+    ldapadd -x -c -H ldap://localhost
+    -D "{{ ldap_admin_dn }}" -w "{{ ldap_admin_password }}"
+    -f /etc/ldap/cluster-base.ldif
+  register: ldap_add
+  changed_when: "'adding new entry' in ldap_add.stdout"
+  failed_when: ldap_add.rc not in [0, 68]
+  no_log: true
+
+- name: Crear home de cada usuario LDAP en el servidor
+  ansible.builtin.shell: >
+    cp -rnT /etc/skel /home/{{ item.uid }} &&
+    chown -R {{ item.uidNumber }}:{{ ldap_group_gid }} /home/{{ item.uid }} &&
+    chmod 700 /home/{{ item.uid }}
+  args:
+    creates: "/home/{{ item.uid }}/.profile"
+  loop: "{{ ldap_users }}"
+  loop_control:
+    label: "{{ item.uid }}"

@@ -1,0 +1,10 @@
+#!/usr/sbin/nft -f
+# Gestionado por Ansible
+flush ruleset
+
+table ip cluster_nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    ip saddr {{ cluster_network }} oifname "{{ ansible_default_ipv4.interface }}" masquerade
+  }
+}

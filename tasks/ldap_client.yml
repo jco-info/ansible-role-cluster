@@ -1,0 +1,57 @@
+---
+- name: Preconfigurar nslcd / libnss-ldapd
+  ansible.builtin.debconf:
+    name: "{{ item.n }}"
+    question: "{{ item.q }}"
+    value: "{{ item.v }}"
+    vtype: "{{ item.t }}"
+  loop:
+    - { n: nslcd,        q: "nslcd/ldap-uris",       v: "{{ ldap_uri }}",        t: string }
+    - { n: nslcd,        q: "nslcd/ldap-base",       v: "{{ ldap_base_dn }}",    t: string }
+    - { n: libnss-ldapd, q: "libnss-ldapd/nsswitch", v: "passwd, group, shadow", t: multiselect }
+  loop_control:
+    label: "{{ item.q }}"
+
+- name: Instalar cliente LDAP (nslcd + NSS + PAM)
+  ansible.builtin.apt:
+    name: [nslcd, libnss-ldapd, libpam-ldapd, ldap-utils]
+    state: present
+
+- name: Configurar /etc/nslcd.conf
+  ansible.builtin.template:
+    src: nslcd.conf.j2
+    dest: /etc/nslcd.conf
+    owner: root
+    group: nslcd
+    mode: "0640"
+  notify: restart nslcd
+
+- name: Anadir ldap a nsswitch (passwd, group, shadow)
+  ansible.builtin.lineinfile:
+    path: /etc/nsswitch.conf
+    regexp: '^({{ item }}:(?!.*\bldap\b).*)$'
+    line: '\1 ldap'
+    backrefs: true
+  loop: [passwd, group, shadow]
+
+- name: Comprobar si PAM ya usa ldap
+  ansible.builtin.command: grep -q pam_ldap /etc/pam.d/common-auth
+  register: pam_ldap_check
+  changed_when: false
+  failed_when: false
+
+- name: Activar perfil PAM ldap si falta
+  ansible.builtin.command: pam-auth-update --package --enable ldap
+  when: pam_ldap_check.rc != 0
+
+- name: Crear home automaticamente en el primer login (mkhomedir)
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-session
+    regexp: 'pam_mkhomedir'
+    line: "session required pam_mkhomedir.so skel=/etc/skel umask=0077"
+
+- name: nslcd activo
+  ansible.builtin.systemd:
+    name: nslcd
+    state: started
+    enabled: true

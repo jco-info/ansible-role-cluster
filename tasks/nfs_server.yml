@@ -1,0 +1,24 @@
+---
+- name: Instalar servidor NFS
+  ansible.builtin.apt:
+    name: nfs-kernel-server
+    state: present
+
+- name: Asegurar el directorio exportado
+  ansible.builtin.file:
+    path: "{{ nfs_export_path }}"
+    state: directory
+    mode: "0755"
+
+- name: Configurar /etc/exports
+  ansible.builtin.template:
+    src: exports.j2
+    dest: /etc/exports
+    mode: "0644"
+  notify: reload exports
+
+- name: Servicio NFS activo
+  ansible.builtin.systemd:
+    name: nfs-server
+    state: started
+    enabled: true

@@ -1,0 +1,23 @@
+---
+galaxy_info:
+  role_name: cluster
+  author: jco-info
+  description: Despliega un cluster de computo (LDAP, NFS+autofs, Slurm y Environment Modules) en Ubuntu.
+  company: ""
+  license: MIT
+  min_ansible_version: "2.14"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - cluster
+    - hpc
+    - slurm
+    - ldap
+    - nfs
+    - autofs
+    - modules
+
+dependencies: []

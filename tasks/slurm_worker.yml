@@ -1,0 +1,39 @@
+---
+- name: Usuario slurm
+  ansible.builtin.user:
+    name: "{{ slurm_user }}"
+    uid: "{{ slurm_uid }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: /var/lib/slurm
+    create_home: false
+
+- name: Instalar slurmd y cliente
+  ansible.builtin.apt:
+    name: [slurmd, slurm-client]
+    state: present
+
+- name: Directorios de Slurm
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.owner }}"
+    mode: "0755"
+  loop:
+    - { path: /var/lib/slurm,        owner: "{{ slurm_user }}" }
+    - { path: /var/lib/slurm/slurmd, owner: root }
+    - { path: /var/log/slurm,        owner: "{{ slurm_user }}" }
+
+- name: slurm.conf
+  ansible.builtin.template:
+    src: slurm.conf.j2
+    dest: /etc/slurm/slurm.conf
+    mode: "0644"
+  notify: restart slurmd
+
+- name: slurmd activo
+  ansible.builtin.systemd:
+    name: slurmd
+    state: started
+    enabled: true

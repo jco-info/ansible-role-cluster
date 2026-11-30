@@ -1,0 +1,40 @@
+---
+# ---- General ----
+cluster_role: worker                 # controller | worker
+cluster_controller: compute-0-0
+cluster_controller_ip: "{{ hostvars[cluster_controller].ansible_host }}"
+cluster_network: 172.16.0.0/16
+cluster_timezone: Europe/Madrid
+cluster_manage_gateway: true         # NAT en el controlador
+cluster_common_packages:
+  - vim
+  - curl
+  - gnupg
+  - chrony
+  - python3-passlib
+
+# ---- LDAP ----
+ldap_domain: cuerda.local
+ldap_org: Cuerda
+ldap_base_dn: "{{ 'dc=' ~ (ldap_domain.split('.') | join(',dc=')) }}"
+ldap_admin_dn: "cn=admin,{{ ldap_base_dn }}"
+ldap_admin_password: alumno          # en produccion: ansible-vault
+ldap_uri: "ldap://{{ cluster_controller_ip }}"
+ldap_group_name: cluster
+ldap_group_gid: 10000
+ldap_password_salt: cuerdasalt
+ldap_users:
+  - { uid: julian_01, uidNumber: 10001, cn: "Julian Uno", sn: Uno, password: alumno }
+  - { uid: julian_02, uidNumber: 10002, cn: "Julian Dos", sn: Dos, password: alumno }
+
+# ---- NFS / autofs ----
+nfs_export_path: /home
+nfs_export_options: "rw,sync,no_subtree_check,no_root_squash"
+autofs_timeout: 300
+
+# ---- Slurm ----
+slurm_cluster_name: cluster
+slurm_partition: debug
+slurm_node_cpus: 1                   # se sobrescribe en group_vars/all.yml
+slurm_user: slurm
+slurm_uid: 64030
