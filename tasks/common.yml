@@ -27,6 +27,19 @@
     update_cache: true
     cache_valid_time: 3600
 
+# --- AQUÍ EMPIEZA EL BLINDAJE (MOVIDO ARRIBA) ---
+- name: Reparar posibles dependencias rotas de apt/dpkg (por si acaso)
+  ansible.builtin.command: apt --fix-broken install -y
+  register: fix_broken
+  changed_when: "'0 upgraded, 0 newly installed' not in fix_broken.stdout"
+  failed_when: false
+
+- name: Asegurar que debconf-utils esta instalado (necesario para LDAP)
+  ansible.builtin.apt:
+    name: debconf-utils
+    state: present
+# ------------------------------------------------
+
 - name: Instalar paquetes basicos
   ansible.builtin.apt:
     name: "{{ cluster_common_packages }}"
@@ -37,15 +50,3 @@
     name: chrony
     state: started
     enabled: true
-
-- name: Asegurar que debconf-utils esta instalado (necesario para LDAP)
-  ansible.builtin.apt:
-    name: debconf-utils
-    state: present
-    update_cache: true
-
-- name: Reparar posibles dependencias rotas de apt/dpkg (por si acaso)
-  ansible.builtin.command: apt --fix-broken install -y
-  register: fix_broken
-  changed_when: "'0 upgraded, 0 newly installed' not in fix_broken.stdout"
-  failed_when: false
