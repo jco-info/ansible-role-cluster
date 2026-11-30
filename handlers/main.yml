@@ -1,0 +1,33 @@
+---
+- name: restart nftables
+  ansible.builtin.systemd:
+    name: nftables
+    state: restarted
+
+- name: restart nslcd
+  ansible.builtin.systemd:
+    name: nslcd
+    state: restarted
+
+- name: reload exports
+  ansible.builtin.command: exportfs -ra
+
+- name: restart autofs
+  ansible.builtin.systemd:
+    name: autofs
+    state: restarted
+
+- name: restart munge
+  ansible.builtin.systemd:
+    name: munge
+    state: restarted
+
+- name: restart slurmctld
+  ansible.builtin.systemd:
+    name: slurmctld
+    state: restarted
+
+- name: restart slurmd
+  ansible.builtin.systemd:
+    name: slurmd
+    state: restarted

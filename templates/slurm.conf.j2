@@ -1,0 +1,28 @@
+# Gestionado por Ansible - NO editar a mano
+ClusterName={{ slurm_cluster_name }}
+SlurmctldHost={{ cluster_controller }}
+SlurmUser={{ slurm_user }}
+AuthType=auth/munge
+MpiDefault=none
+ProctrackType=proctrack/linuxproc
+TaskPlugin=task/none
+SwitchType=switch/none
+ReturnToService=2
+SlurmctldPidFile=/run/slurmctld.pid
+SlurmdPidFile=/run/slurmd.pid
+SlurmdSpoolDir=/var/lib/slurm/slurmd
+StateSaveLocation=/var/lib/slurm/slurmctld
+SlurmctldLogFile=/var/log/slurm/slurmctld.log
+SlurmdLogFile=/var/log/slurm/slurmd.log
+SchedulerType=sched/backfill
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core
+AccountingStorageType=accounting_storage/none
+JobAcctGatherType=jobacct_gather/none
+SlurmctldTimeout=300
+SlurmdTimeout=300
+
+{% for n in groups['workers'] %}
+NodeName={{ n }} NodeAddr={{ hostvars[n].ansible_host }} CPUs={{ slurm_node_cpus }} State=UNKNOWN
+{% endfor %}
+PartitionName={{ slurm_partition }} Nodes={{ groups['workers'] | join(',') }} Default=YES MaxTime=INFINITE State=UP

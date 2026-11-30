@@ -1,0 +1,25 @@
+---
+- name: Instalar nfs-common y autofs
+  ansible.builtin.apt:
+    name: [nfs-common, autofs]
+    state: present
+
+- name: Mapa maestro de autofs para /home
+  ansible.builtin.copy:
+    dest: /etc/auto.master.d/home.autofs
+    content: "{{ nfs_export_path }} /etc/auto.home --timeout={{ autofs_timeout }}\n"
+    mode: "0644"
+  notify: restart autofs
+
+- name: "Mapa de /home (comodin: cada usuario se monta bajo demanda)"
+  ansible.builtin.copy:
+    dest: /etc/auto.home
+    content: "*  -fstype=nfs4,rw,hard  {{ cluster_controller_ip }}:{{ nfs_export_path }}/&\n"
+    mode: "0644"
+  notify: restart autofs
+
+- name: autofs activo
+  ansible.builtin.systemd:
+    name: autofs
+    state: started
+    enabled: true

@@ -1,0 +1,28 @@
+dn: ou=People,{{ ldap_base_dn }}
+objectClass: organizationalUnit
+ou: People
+
+dn: ou=Groups,{{ ldap_base_dn }}
+objectClass: organizationalUnit
+ou: Groups
+
+dn: cn={{ ldap_group_name }},ou=Groups,{{ ldap_base_dn }}
+objectClass: posixGroup
+cn: {{ ldap_group_name }}
+gidNumber: {{ ldap_group_gid }}
+
+{% for u in ldap_users %}
+dn: uid={{ u.uid }},ou=People,{{ ldap_base_dn }}
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+uid: {{ u.uid }}
+cn: {{ u.cn }}
+sn: {{ u.sn }}
+loginShell: /bin/bash
+uidNumber: {{ u.uidNumber }}
+gidNumber: {{ ldap_group_gid }}
+homeDirectory: /home/{{ u.uid }}
+userPassword: {CRYPT}{{ u.password | password_hash('sha512', ldap_password_salt) }}
+
+{% endfor %}

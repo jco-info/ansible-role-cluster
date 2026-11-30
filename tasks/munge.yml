@@ -1,0 +1,49 @@
+---
+- name: Instalar munge
+  ansible.builtin.apt:
+    name: munge
+    state: present
+
+- name: Generar clave munge en el controlador (si no existe)
+  ansible.builtin.command: mungekey --create
+  args:
+    creates: /etc/munge/munge.key
+  when: cluster_role == 'controller'
+  notify: restart munge
+
+- name: Permisos de la clave en el controlador
+  ansible.builtin.file:
+    path: /etc/munge/munge.key
+    owner: munge
+    group: munge
+    mode: "0400"
+  when: cluster_role == 'controller'
+
+- name: Leer la clave del controlador
+  ansible.builtin.slurp:
+    src: /etc/munge/munge.key
+  delegate_to: "{{ cluster_controller }}"
+  run_once: true
+  register: munge_key
+  when: cluster_role == 'worker'
+  no_log: true
+
+- name: Instalar la clave en los workers
+  ansible.builtin.copy:
+    content: "{{ munge_key.content | b64decode }}"
+    dest: /etc/munge/munge.key
+    owner: munge
+    group: munge
+    mode: "0400"
+  when: cluster_role == 'worker'
+  notify: restart munge
+  no_log: true
+
+- name: munge activo
+  ansible.builtin.systemd:
+    name: munge
+    state: started
+    enabled: true
+
+- name: Aplicar reinicio de munge ya (antes de Slurm)
+  ansible.builtin.meta: flush_handlers

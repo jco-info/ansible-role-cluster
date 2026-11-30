@@ -1,0 +1,46 @@
+---
+- name: Configuracion comun
+  ansible.builtin.import_tasks: common.yml
+  tags: [common]
+
+- name: NAT en el controlador
+  ansible.builtin.import_tasks: gateway.yml
+  when: cluster_role == 'controller' and cluster_manage_gateway | bool
+  tags: [gateway]
+
+- name: Servidor LDAP
+  ansible.builtin.import_tasks: ldap_server.yml
+  when: cluster_role == 'controller'
+  tags: [ldap]
+
+- name: Cliente LDAP (todos los nodos, incluido el controlador)
+  ansible.builtin.import_tasks: ldap_client.yml
+  tags: [ldap]
+
+- name: Servidor NFS
+  ansible.builtin.import_tasks: nfs_server.yml
+  when: cluster_role == 'controller'
+  tags: [nfs]
+
+- name: Cliente NFS con autofs
+  ansible.builtin.import_tasks: autofs_client.yml
+  when: cluster_role == 'worker'
+  tags: [nfs, autofs]
+
+- name: Munge
+  ansible.builtin.import_tasks: munge.yml
+  tags: [slurm, munge]
+
+- name: Slurm controlador
+  ansible.builtin.import_tasks: slurm_controller.yml
+  when: cluster_role == 'controller'
+  tags: [slurm]
+
+- name: Slurm nodo de computo
+  ansible.builtin.import_tasks: slurm_worker.yml
+  when: cluster_role == 'worker'
+  tags: [slurm]
+
+- name: Environment Modules
+  ansible.builtin.import_tasks: modules.yml
+  tags: [modules]

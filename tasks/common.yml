@@ -1,0 +1,51 @@
+---
+- name: Quitar 127.0.1.1 de /etc/hosts (evita que Slurm resuelva a loopback)
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: '^127\.0\.1\.1\s'
+    state: absent
+
+- name: Anadir todos los nodos a /etc/hosts
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    marker: "# {mark} ANSIBLE CLUSTER"
+    block: |
+      {% for h in groups['cluster'] %}
+      {{ hostvars[h].ansible_host }} {{ h }}
+      {% endfor %}
+
+- name: Fijar hostname
+  ansible.builtin.hostname:
+    name: "{{ inventory_hostname }}"
+
+- name: Zona horaria
+  community.general.timezone:
+    name: "{{ cluster_timezone }}"
+
+- name: Actualizar cache apt
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Instalar paquetes basicos
+  ansible.builtin.apt:
+    name: "{{ cluster_common_packages }}"
+    state: present
+
+- name: Sincronizacion horaria activa (munge la necesita)
+  ansible.builtin.systemd:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Asegurar que debconf-utils esta instalado (necesario para LDAP)
+  ansible.builtin.apt:
+    name: debconf-utils
+    state: present
+    update_cache: true
+
+- name: Reparar posibles dependencias rotas de apt/dpkg (por si acaso)
+  ansible.builtin.command: apt --fix-broken install -y
+  register: fix_broken
+  changed_when: "'0 upgraded, 0 newly installed' not in fix_broken.stdout"
+  failed_when: false
