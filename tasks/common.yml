@@ -27,8 +27,14 @@
     update_cache: true
     cache_valid_time: 3600
 
-# --- AQUÍ EMPIEZA EL BLINDAJE (MOVIDO ARRIBA) ---
-- name: Reparar posibles dependencias rotas de apt/dpkg (por si acaso)
+# --- AQUÍ EMPIEZA EL BLINDAJE ---
+- name: Arreglar dpkg interrumpido (si lo hay)
+  ansible.builtin.command: dpkg --configure -a
+  register: dpkg_fix
+  changed_when: "'0 upgraded, 0 newly installed' not in dpkg_fix.stdout"
+  failed_when: false
+
+- name: Reparar posibles dependencias rotas de apt/dpkg
   ansible.builtin.command: apt --fix-broken install -y
   register: fix_broken
   changed_when: "'0 upgraded, 0 newly installed' not in fix_broken.stdout"
